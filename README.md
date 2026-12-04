@@ -2,6 +2,11 @@
 
 Daymark is a standalone task manager with email/password accounts. Tasks, projects, and tags are scoped to the signed-in account. It does not use SSO.
 
+## Live Deployment
+
+- **Web App (Vercel)**: https://daymark-lilac-mu.vercel.app
+- **API (Render)**: https://daymark-gb35.onrender.com (Health check: https://daymark-gb35.onrender.com/health)
+
 ## Features
 
 - Inbox, Today, Tomorrow, Upcoming, All Tasks, and Completed views
@@ -44,7 +49,7 @@ Open http://localhost:5174. SQLite is used by default for local data. Set `DAYMA
 - Use a persistent PostgreSQL database. The local SQLite file is for development and should not be used as ephemeral deployment storage.
 - Set `DAYMARK_SESSION_SECRET` to a long random secret, set `COOKIE_SECURE=true`, and set `WEB_URL` to the exact HTTPS frontend origin.
 - Keep the API and database private to the application, back up the database, and do not commit `.env` or database files.
-- To send reminders, configure `DAYMARK_SMTP_HOST`, `DAYMARK_SMTP_PORT` (usually `587` with STARTTLS), `DAYMARK_SMTP_USER`, `DAYMARK_SMTP_PASSWORD`, and `DAYMARK_SMTP_FROM`. Leave reminders off until email delivery is configured. The scheduler sends at most one daily email per account when there are overdue or due-today tasks.
+- To send reminders and account emails, either set `DAYMARK_BREVO_API_KEY` (HTTPS API, recommended on Render free tier) + `DAYMARK_SMTP_FROM`, or configure `DAYMARK_SMTP_HOST`, `DAYMARK_SMTP_PORT` (usually `587` with STARTTLS), `DAYMARK_SMTP_USER`, `DAYMARK_SMTP_PASSWORD`, and `DAYMARK_SMTP_FROM`. Leave reminders off until email delivery is configured. The scheduler sends at most one daily email per account when there are overdue, due-today, due-soon, or high/urgent priority tasks.
 - Run a single API process while using the built-in reminder scheduler; multiple API workers could send duplicate reminder emails.
 - Set `VITE_DAYMARK_URL` in the frontend build environment to the deployed API origin. Configure CORS using the exact frontend origin in `WEB_URL`.
 - You can deploy with the included [render.yaml](render.yaml) Blueprint (API + PostgreSQL + static frontend) or deploy the frontend to Vercel using [frontend/vercel.json](frontend/vercel.json).
