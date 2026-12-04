@@ -4,7 +4,9 @@ import secrets
 import hashlib
 import hmac
 import html
+import json
 import re
+import urllib.request
 import asyncio
 import smtplib
 import ssl
@@ -311,7 +313,10 @@ PRIORITY_LABELS = {1: 'Low', 2: 'Medium', 3: 'High', 4: 'Urgent'}
 
 
 def email_configured():
-    return all(os.getenv(key) for key in ('DAYMARK_SMTP_HOST', 'DAYMARK_SMTP_FROM'))
+    has_from = bool(os.getenv('DAYMARK_SMTP_FROM'))
+    has_brevo_api = bool(os.getenv('DAYMARK_BREVO_API_KEY') or os.getenv('BREVO_API_KEY'))
+    has_smtp = bool(os.getenv('DAYMARK_SMTP_HOST'))
+    return has_from and (has_brevo_api or has_smtp)
 
 
 def attention_tasks(db: Session, owner_sub: str, local_today: date) -> list[Task]:
@@ -355,9 +360,31 @@ def format_reminder_line(task: Task, local_today: date) -> str:
 
 
 def send_email_message(email: str, subject: str, text_body: str, html_body: str | None = None):
+    sender = os.getenv('DAYMARK_SMTP_FROM')
+    brevo_key = os.getenv('DAYMARK_BREVO_API_KEY') or os.getenv('BREVO_API_KEY')
+    if brevo_key:
+        payload = {
+            'sender': {'email': sender, 'name': 'Daymark'},
+            'to': [{'email': email}],
+            'subject': subject,
+            'textContent': text_body,
+        }
+        if html_body:
+            payload['htmlContent'] = html_body
+        req = urllib.request.Request(
+            'https://api.brevo.com/v3/smtp/email',
+            data=json.dumps(payload).encode('utf-8'),
+            headers={'api-key': brevo_key, 'Content-Type': 'application/json', 'Accept': 'application/json'},
+            method='POST',
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            if resp.status >= 400:
+                raise RuntimeError(f'Brevo API returned {resp.status}')
+        return
+
     message = EmailMessage()
     message['Subject'] = subject
-    message['From'] = os.getenv('DAYMARK_SMTP_FROM')
+    message['From'] = sender
     message['To'] = email
     message.set_content(text_body)
     if html_body:
@@ -524,8 +551,8 @@ def send_login_alert_email(user: User, client_ip: str | None = None, user_agent:
     )
     try:
         send_email_message(user.email, 'Daymark: New sign-in to your account', text_body, html_body)
-    except Exception:
-        pass
+    except Exception as exc:
+        print(f'[daymark-email] login alert failed for {user.email}: {exc!r}', flush=True)
 
 
 async def reminder_loop():
