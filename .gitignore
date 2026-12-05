@@ -1,8 +1,10 @@
 .env
 .venv/
+.uv-cache/
 __pycache__/
 *.py[cod]
 *.db
 *.sqlite3
 node_modules/
 dist/
+

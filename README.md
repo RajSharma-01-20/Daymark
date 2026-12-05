@@ -21,9 +21,9 @@ Daymark is a standalone task manager with email/password accounts. Tasks, projec
 From the project root, prepare the Python environment and local configuration:
 
 ```powershell
-py -m venv .venv
+py -3.14 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-py -m pip install -r backend\requirements.txt
+python -m pip install --require-hashes -r backend\requirements.lock
 Copy-Item .env.example .env
 Copy-Item frontend\.env.example frontend\.env
 ```
@@ -44,6 +44,12 @@ npm run dev -- --port 5174
 
 Open http://localhost:5174. SQLite is used by default for local data. Set `DAYMARK_DATABASE_URL` in `.env` to use PostgreSQL. The first account created in an existing single-user database inherits its old `local-user` tasks.
 
+`backend/requirements.txt` declares allowed dependency ranges. `backend/requirements.lock` pins the resolved direct and transitive packages with hashes and platform markers for repeatable installs on Render and local development. To refresh the universal lock after changing those ranges, install `uv` and run:
+
+```powershell
+uv pip compile --universal --generate-hashes --python-version 3.14 --output-file backend\requirements.lock backend\requirements.txt
+```
+
 ## Before deployment
 
 - Use a persistent PostgreSQL database. The local SQLite file is for development and should not be used as ephemeral deployment storage.
@@ -53,3 +59,4 @@ Open http://localhost:5174. SQLite is used by default for local data. Set `DAYMA
 - Run a single API process while using the built-in reminder scheduler; multiple API workers could send duplicate reminder emails.
 - Set `VITE_DAYMARK_URL` in the frontend build environment to the deployed API origin. Configure CORS using the exact frontend origin in `WEB_URL`.
 - You can deploy with the included [render.yaml](render.yaml) Blueprint (API + PostgreSQL + static frontend) or deploy the frontend to Vercel using [frontend/vercel.json](frontend/vercel.json).
+
